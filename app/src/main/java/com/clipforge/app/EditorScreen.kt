@@ -3,8 +3,6 @@ package com.clipforge.app
 
 import android.net.Uri
 import android.widget.VideoView
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -12,20 +10,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
 
 @Composable
-fun EditorScreen(onBack: () -> Unit) {
-    var videoUri by remember { mutableStateOf<Uri?>(null) }
-
-    val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        videoUri = uri
-    }
-
+fun EditorScreen(
+    videoUri: Uri?,
+    onPickVideo: () -> Unit,
+    onBack: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -86,7 +79,7 @@ fun EditorScreen(onBack: () -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
-            onClick = { picker.launch("video/*") },
+            onClick = onPickVideo,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Pilih Video")
