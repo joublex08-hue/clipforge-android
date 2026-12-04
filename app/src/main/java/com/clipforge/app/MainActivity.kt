@@ -199,12 +199,21 @@ fun FeatureCard(
     }
 }
 
+
 @Composable
 fun EditorScreen(
     videoUri: Uri?,
     onPickVideo: () -> Unit,
     onBack: () -> Unit
 ) {
+    var player by remember {
+        mutableStateOf<VideoView?>(null)
+    }
+
+    var isPlaying by remember {
+        mutableStateOf(false)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -214,7 +223,6 @@ fun EditorScreen(
         Text(
             "← Kembali",
             color = Purple,
-            fontSize = 16.sp,
             modifier = Modifier.clickable { onBack() }
         )
 
@@ -224,12 +232,6 @@ fun EditorScreen(
             "MANUAL EDITOR",
             color = Color.White,
             fontSize = 25.sp
-        )
-
-        Text(
-            "Edit video sesuai kreativitasmu",
-            color = Color.LightGray,
-            fontSize = 13.sp
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -244,32 +246,54 @@ fun EditorScreen(
             if (videoUri == null) {
                 Text(
                     "Preview Video",
-                    color = Color.LightGray,
-                    fontSize = 18.sp
+                    color = Color.LightGray
                 )
             } else {
                 AndroidView(
                     factory = { context ->
-                        VideoView(context).apply {
-                            setVideoURI(videoUri)
-                            setOnPreparedListener {
-                                it.isLooping = true
-                                start()
-                            }
+                        VideoView(context).also {
+                            player = it
                         }
                     },
                     update = { view ->
                         if (view.tag != videoUri.toString()) {
                             view.tag = videoUri.toString()
+                            isPlaying = false
                             view.setVideoURI(videoUri)
+
                             view.setOnPreparedListener {
                                 it.isLooping = true
                                 view.start()
+                                isPlaying = true
                             }
                         }
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Button(
+                onClick = {
+                    player?.let {
+                        if (it.isPlaying) {
+                            it.pause()
+                            isPlaying = false
+                        } else {
+                            it.start()
+                            isPlaying = true
+                        }
+                    }
+                },
+                enabled = videoUri != null && player != null
+            ) {
+                Text(if (isPlaying) "Pause" else "Play")
             }
         }
 
