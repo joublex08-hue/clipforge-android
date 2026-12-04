@@ -1,12 +1,11 @@
 
-import android.media.MediaPlayer
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-
 package com.clipforge.app
 
 import android.net.Uri
+import android.media.MediaPlayer
 import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -31,27 +30,60 @@ fun EditorScreen(
     val purple = Color(0xFF9B83FF)
     val cardBg = Color(0xFF20202A)
 
-var musicUri by remember { mutableStateOf<Uri?>(null) }
-var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-var isMusicPlaying by remember { mutableStateOf(false) }
-
-val musicPicker = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.GetContent()
-) { uri ->
-    if (uri != null) {
-        mediaPlayer?.release()
-        mediaPlayer = MediaPlayer().apply {
-            setDataSource(context = this@applyContext, uri)
-        }
-    }
-}
-
     var player by remember {
         mutableStateOf<VideoView?>(null)
     }
 
     var isPlaying by remember {
         mutableStateOf(false)
+    }
+
+    var mediaPlayer by remember {
+        mutableStateOf<MediaPlayer?>(null)
+    }
+
+    var isMusicPlaying by remember {
+        mutableStateOf(false)
+    }
+
+    var musicName by remember {
+        mutableStateOf("Belum ada musik")
+    }
+
+    val musicPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            mediaPlayer?.release()
+
+            val newPlayer = MediaPlayer()
+            try {
+                newPlayer.setDataSource(
+                    androidx.compose.ui.platform.LocalContext.current,
+                    uri
+                )
+                newPlayer.isLooping = true
+                newPlayer.setOnPreparedListener {
+                    it.start()
+                    isMusicPlaying = true
+                }
+                newPlayer.prepareAsync()
+                mediaPlayer = newPlayer
+                musicName = "Musik berhasil dipilih"
+            } catch (e: Exception) {
+                newPlayer.release()
+                mediaPlayer = null
+                musicName = "Gagal memuat musik"
+                isMusicPlaying = false
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
     }
 
     Column(
@@ -63,7 +95,9 @@ val musicPicker = rememberLauncherForActivityResult(
         Text(
             "← Kembali",
             color = purple,
-            modifier = Modifier.clickable { onBack() }
+            modifier = Modifier.clickable {
+                onBack()
+            }
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -170,6 +204,55 @@ val musicPicker = rememberLauncherForActivityResult(
                     "Video berhasil dimuat",
                 color = Color.LightGray
             )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            "MUSIK",
+            color = purple,
+            fontSize = 16.sp
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            musicName,
+            color = Color.LightGray
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    musicPicker.launch("audio/*")
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Pilih Musik")
+            }
+
+            Button(
+                onClick = {
+                    mediaPlayer?.let {
+                        if (isMusicPlaying) {
+                            it.pause()
+                            isMusicPlaying = false
+                        } else {
+                            it.start()
+                            isMusicPlaying = true
+                        }
+                    }
+                },
+                enabled = mediaPlayer != null,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (isMusicPlaying) "Pause" else "Play")
+            }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
