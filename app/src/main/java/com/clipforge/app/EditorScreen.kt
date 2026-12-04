@@ -4,14 +4,19 @@ package com.clipforge.app
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable
 fun EditorScreen(
@@ -19,60 +24,97 @@ fun EditorScreen(
     onPickVideo: () -> Unit,
     onBack: () -> Unit
 ) {
+    val purple = Color(0xFF9B83FF)
+    val cardBg = Color(0xFF20202A)
+
+    var player by remember {
+        mutableStateOf<VideoView?>(null)
+    }
+
+    var isPlaying by remember {
+        mutableStateOf(false)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF101014))
-            .padding(16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(18.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = onBack) {
-                Text("← Kembali")
-            }
+        Text(
+            "← Kembali",
+            color = purple,
+            modifier = Modifier.clickable { onBack() }
+        )
 
-            Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(20.dp))
 
-            Text(
-                text = "ClipForge Editor",
-                color = Color.White,
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
+        Text(
+            "MANUAL EDITOR",
+            color = Color.White,
+            fontSize = 25.sp
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .background(Color.Black),
+                .height(230.dp)
+                .background(cardBg, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (videoUri == null) {
                 Text(
-                    text = "Belum ada video",
-                    color = Color.White
+                    "Preview Video",
+                    color = Color.LightGray
                 )
             } else {
                 AndroidView(
                     factory = { context ->
-                        VideoView(context)
+                        VideoView(context).also {
+                            player = it
+                        }
                     },
                     update = { view ->
-                        if (view.tag != videoUri) {
-                            view.tag = videoUri
+                        if (view.tag != videoUri.toString()) {
+                            view.tag = videoUri.toString()
+                            isPlaying = false
                             view.setVideoURI(videoUri)
+
                             view.setOnPreparedListener {
                                 it.isLooping = true
                                 view.start()
+                                isPlaying = true
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxSize()
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Button(
+                onClick = {
+                    player?.let {
+                        if (it.isPlaying) {
+                            it.pause()
+                            isPlaying = false
+                        } else {
+                            it.start()
+                            isPlaying = true
+                        }
+                    }
+                },
+                enabled = videoUri != null && player != null
+            ) {
+                Text(if (isPlaying) "Pause" else "Play")
             }
         }
 
@@ -85,28 +127,52 @@ fun EditorScreen(
             Text("Pilih Video")
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "TIMELINE",
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium
+            "TIMELINE",
+            color = purple,
+            fontSize = 16.sp
         )
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp)
-                .background(Color(0xFF252530)),
+                .height(80.dp)
+                .background(cardBg, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (videoUri == null)
-                    "Timeline kosong"
+                if (videoUri == null)
+                    "Belum ada klip"
                 else
                     "Video berhasil dimuat",
                 color = Color.LightGray
             )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Potong", color = Color.White)
+            Text("Musik", color = Color.White)
+            Text("Teks", color = Color.White)
+            Text("Filter", color = Color.White)
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Export Video (Coming Soon)")
         }
     }
 }
