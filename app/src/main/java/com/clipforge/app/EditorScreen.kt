@@ -1,4 +1,8 @@
 
+import android.media.MediaPlayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 package com.clipforge.app
 
 import android.net.Uri
@@ -26,6 +30,21 @@ fun EditorScreen(
 ) {
     val purple = Color(0xFF9B83FF)
     val cardBg = Color(0xFF20202A)
+
+var musicUri by remember { mutableStateOf<Uri?>(null) }
+var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+var isMusicPlaying by remember { mutableStateOf(false) }
+
+val musicPicker = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.GetContent()
+) { uri ->
+    if (uri != null) {
+        mediaPlayer?.release()
+        mediaPlayer = MediaPlayer().apply {
+            setDataSource(context = this@applyContext, uri)
+        }
+    }
+}
 
     var player by remember {
         mutableStateOf<VideoView?>(null)
