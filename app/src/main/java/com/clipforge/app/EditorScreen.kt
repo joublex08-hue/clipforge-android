@@ -26,7 +26,9 @@ fun EditorScreen(
     videoUri: Uri?,
     onPickVideo: () -> Unit,
     onBack: () -> Unit
-) { val context = local context.current
+) { 
+    val context =
+localcontext.current
     val purple = Color(0xFF9B83FF)
     val cardBg = Color(0xFF20202A)
 
