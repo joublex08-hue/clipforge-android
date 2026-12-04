@@ -1,8 +1,8 @@
 
 package com.clipforge.app
 
-import android.net.Uri
 import android.media.MediaPlayer
+import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -26,8 +27,9 @@ fun EditorScreen(
     videoUri: Uri?,
     onPickVideo: () -> Unit,
     onBack: () -> Unit
-) { 
-    val context = localcontext.current
+) {
+    val context = LocalContext.current
+
     val purple = Color(0xFF9B83FF)
     val cardBg = Color(0xFF20202A)
 
@@ -47,43 +49,63 @@ fun EditorScreen(
         mutableStateOf(false)
     }
 
+    var isMusicReady by remember {
+        mutableStateOf(false)
+    }
+
     var musicName by remember {
         mutableStateOf("Belum ada musik")
     }
+
+    val latestMediaPlayer by rememberUpdatedState(mediaPlayer)
 
     val musicPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             mediaPlayer?.release()
+            mediaPlayer = null
+
+            isMusicPlaying = false
+            isMusicReady = false
+            musicName = "Memuat musik..."
 
             val newPlayer = MediaPlayer()
+
             try {
-                newPlayer.setDataSource(
-                    androidx.compose.ui.platform.LocalContext.current,
-                    uri
-                )
+                newPlayer.setDataSource(context, uri)
                 newPlayer.isLooping = true
-                newPlayer.setOnPreparedListener {
-                    it.start()
+
+                newPlayer.setOnPreparedListener { mp ->
+                    isMusicReady = true
+                    mp.start()
                     isMusicPlaying = true
+                    musicName = "Musik siap diputar"
                 }
+
+                newPlayer.setOnErrorListener { _, _, _ ->
+                    isMusicReady = false
+                    isMusicPlaying = false
+                    musicName = "Gagal memutar musik"
+                    true
+                }
+
                 newPlayer.prepareAsync()
                 mediaPlayer = newPlayer
-                musicName = "Musik berhasil dipilih"
+
             } catch (e: Exception) {
                 newPlayer.release()
                 mediaPlayer = null
-                musicName = "Gagal memuat musik"
+                isMusicReady = false
                 isMusicPlaying = false
+                musicName = "Gagal memuat musik"
             }
         }
     }
 
     DisposableEffect(Unit) {
         onDispose {
-            mediaPlayer?.release()
-            mediaPlayer = null
+            latestMediaPlayer?.release()
         }
     }
 
@@ -125,8 +147,8 @@ fun EditorScreen(
                 )
             } else {
                 AndroidView(
-                    factory = { context ->
-                        VideoView(context).also {
+                    factory = { ctx ->
+                        VideoView(ctx).also {
                             player = it
                         }
                     },
@@ -243,13 +265,13 @@ fun EditorScreen(
                         if (isMusicPlaying) {
                             it.pause()
                             isMusicPlaying = false
-                        } else {
+                        } else if (isMusicReady) {
                             it.start()
                             isMusicPlaying = true
                         }
                     }
                 },
-                enabled = mediaPlayer != null,
+                enabled = isMusicReady,
                 modifier = Modifier.weight(1f)
             ) {
                 Text(if (isMusicPlaying) "Pause" else "Play")
