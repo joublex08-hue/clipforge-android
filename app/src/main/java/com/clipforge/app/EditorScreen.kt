@@ -1,303 +1,320 @@
-
 package com.clipforge.app
 
-import android.media.MediaPlayer
 import android.net.Uri
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 
 @Composable
-fun EditorScreen(
-    videoUri: Uri?,
-    onPickVideo: () -> Unit,
-    onBack: () -> Unit
-) {
+fun EditorScreen() {
+
     val context = LocalContext.current
 
-    val purple = Color(0xFF9B83FF)
-    val cardBg = Color(0xFF20202A)
-
-    var player by remember {
-        mutableStateOf<VideoView?>(null)
+    var videoUri by remember {
+        mutableStateOf<Uri?>(null)
     }
 
-    var isPlaying by remember {
+    var durationMs by remember {
+        mutableLongStateOf(0L)
+    }
+
+    var startMs by remember {
+        mutableLongStateOf(0L)
+    }
+
+    var endMs by remember {
+        mutableLongStateOf(0L)
+    }
+
+    var exportStatus by remember {
+        mutableStateOf("Ready")
+    }
+
+    var isExporting by remember {
         mutableStateOf(false)
     }
 
-    var mediaPlayer by remember {
-        mutableStateOf<MediaPlayer?>(null)
+    val player = remember {
+        ExoPlayer.Builder(context).build()
     }
 
-    var isMusicPlaying by remember {
-        mutableStateOf(false)
-    }
+    DisposableEffect(player) {
 
-    var isMusicReady by remember {
-        mutableStateOf(false)
-    }
+        val listener = object : Player.Listener {
 
-    var musicName by remember {
-        mutableStateOf("Belum ada musik")
-    }
+            override fun onPlaybackStateChanged(
+                playbackState: Int
+            ) {
+                if (playbackState == Player.STATE_READY) {
 
-    val latestMediaPlayer by rememberUpdatedState(mediaPlayer)
+                    val duration = player.duration
 
-    val musicPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            mediaPlayer?.release()
-            mediaPlayer = null
-
-            isMusicPlaying = false
-            isMusicReady = false
-            musicName = "Memuat musik..."
-
-            val newPlayer = MediaPlayer()
-
-            try {
-                newPlayer.setDataSource(context, uri)
-                newPlayer.isLooping = true
-
-                newPlayer.setOnPreparedListener { mp ->
-                    isMusicReady = true
-                    mp.start()
-                    isMusicPlaying = true
-                    musicName = "Musik siap diputar"
+                    if (duration > 0) {
+                        durationMs = duration
+                        endMs = duration
+                    }
                 }
-
-                newPlayer.setOnErrorListener { _, _, _ ->
-                    isMusicReady = false
-                    isMusicPlaying = false
-                    musicName = "Gagal memutar musik"
-                    true
-                }
-
-                newPlayer.prepareAsync()
-                mediaPlayer = newPlayer
-
-            } catch (e: Exception) {
-                newPlayer.release()
-                mediaPlayer = null
-                isMusicReady = false
-                isMusicPlaying = false
-                musicName = "Gagal memuat musik"
             }
         }
-    }
 
-    DisposableEffect(Unit) {
+        player.addListener(listener)
+
         onDispose {
-            latestMediaPlayer?.release()
+            player.removeListener(listener)
+            player.release()
         }
     }
+
+    LaunchedEffect(videoUri) {
+
+        val uri = videoUri ?: return@LaunchedEffect
+
+        durationMs = 0L
+        startMs = 0L
+        endMs = 0L
+
+        player.setMediaItem(MediaItem.fromUri(uri))
+        player.prepare()
+        player.playWhenReady = false
+    }
+
+    val videoPicker =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri ->
+
+            if (uri != null) {
+
+                videoUri = uri
+
+                try {
+                    context.contentResolver
+                        .takePersistableUriPermission(
+                            uri,
+                            android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                } catch (_: Exception) {
+                    // Temporary access is still usable
+                }
+            }
+        }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFF080808))
             .verticalScroll(rememberScrollState())
-            .padding(18.dp)
+            .padding(16.dp)
     ) {
-        Text(
-            "← Kembali",
-            color = purple,
-            modifier = Modifier.clickable {
-                onBack()
-            }
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            "MANUAL EDITOR",
-            color = Color.White,
-            fontSize = 25.sp
+            text = "CLIPFORGE",
+            style = MaterialTheme.typography.headlineLarge,
+            color = Color(0xFFFF3030)
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            text = "VIDEO EDITOR",
+            color = Color.Gray
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        Button(
+            onClick = {
+                videoPicker.launch(arrayOf("video/*"))
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("IMPORT VIDEO")
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
-                .background(cardBg, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+                .height(240.dp)
+                .background(Color.Black)
         ) {
-            if (videoUri == null) {
-                Text(
-                    "Preview Video",
-                    color = Color.LightGray
-                )
-            } else {
+
+            if (videoUri != null) {
+
                 AndroidView(
                     factory = { ctx ->
-                        VideoView(ctx).also {
-                            player = it
+                        PlayerView(ctx).apply {
+                            this.player = player
+                            useController = true
                         }
                     },
-                    update = { view ->
-                        if (view.tag != videoUri.toString()) {
-                            view.tag = videoUri.toString()
-                            isPlaying = false
-                            view.setVideoURI(videoUri)
-
-                            view.setOnPreparedListener {
-                                it.isLooping = true
-                                view.start()
-                                isPlaying = true
-                            }
-                        }
+                    update = {
+                        it.player = player
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+
+            } else {
+
+                Text(
+                    text = "No video selected",
+                    color = Color.Gray,
+                    modifier = Modifier.padding(16.dp)
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Button(
-                onClick = {
-                    player?.let {
-                        if (it.isPlaying) {
-                            it.pause()
-                            isPlaying = false
-                        } else {
-                            it.start()
-                            isPlaying = true
-                        }
-                    }
-                },
-                enabled = videoUri != null && player != null
-            ) {
-                Text(if (isPlaying) "Pause" else "Play")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = onPickVideo,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Pilih Video")
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp))
 
         Text(
-            "TIMELINE",
-            color = purple,
-            fontSize = 16.sp
+            text = "VIDEO TIMELINE",
+            color = Color(0xFFFF4545),
+            style = MaterialTheme.typography.titleMedium
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(80.dp)
-                .background(cardBg, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
+        Text(
+            text = "Start: ${startMs / 1000}s",
+            color = Color.White
+        )
+
+        if (durationMs >= 1000L) {
+
+            Slider(
+                value = startMs.toFloat(),
+                onValueChange = {
+                    startMs = it.toLong()
+                        .coerceIn(0L, (endMs - 1000L).coerceAtLeast(0L))
+                },
+                valueRange = 0f..(endMs - 1000L)
+                    .coerceAtLeast(0L).toFloat()
+            )
+
             Text(
-                if (videoUri == null)
-                    "Belum ada klip"
-                else
-                    "Video berhasil dimuat",
-                color = Color.LightGray
+                text = "End: ${endMs / 1000}s",
+                color = Color.White
+            )
+
+            Slider(
+                value = endMs.toFloat(),
+                onValueChange = {
+                    endMs = it.toLong().coerceIn(
+                        startMs + 1000L,
+                        durationMs
+                    )
+                },
+                valueRange = (startMs + 1000L).toFloat()..
+                    durationMs.toFloat()
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            "MUSIK",
-            color = purple,
-            fontSize = 16.sp
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            musicName,
-            color = Color.LightGray
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(
-                onClick = {
-                    musicPicker.launch("audio/*")
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Pilih Musik")
-            }
 
-            Button(
+            OutlinedButton(
                 onClick = {
-                    mediaPlayer?.let {
-                        if (isMusicPlaying) {
-                            it.pause()
-                            isMusicPlaying = false
-                        } else if (isMusicReady) {
-                            it.start()
-                            isMusicPlaying = true
-                        }
+                    if (player.isPlaying) {
+                        player.pause()
+                    } else if (videoUri != null) {
+                        player.play()
                     }
                 },
-                enabled = isMusicReady,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = videoUri != null
             ) {
-                Text(if (isMusicPlaying) "Pause" else "Play")
+                Text("PLAY / PAUSE")
+            }
+
+            OutlinedButton(
+                onClick = {
+                    player.seekTo(startMs)
+                },
+                modifier = Modifier.weight(1f),
+                enabled = videoUri != null
+            ) {
+                Text("START")
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Potong", color = Color.White)
-            Text("Musik", color = Color.White)
-            Text("Teks", color = Color.White)
-            Text("Filter", color = Color.White)
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp))
 
         Button(
-            onClick = {},
-            enabled = false,
-            modifier = Modifier.fillMaxWidth()
+            onClick = {
+
+                val uri = videoUri ?: return@Button
+
+                if (durationMs < 1000L ||
+                    endMs <= startMs
+                ) {
+                    exportStatus = "Invalid trim selection"
+                    return@Button
+                }
+
+                isExporting = true
+                exportStatus = "Exporting video..."
+
+                VideoExporter.export(
+                    context = context,
+                    uri = uri,
+                    startMs = startMs,
+                    endMs = endMs,
+
+                    onComplete = { file ->
+                        isExporting = false
+                        exportStatus =
+                            "Export complete: ${file.name}"
+                    },
+
+                    onError = { error ->
+                        isExporting = false
+                        exportStatus = "Export failed: $error"
+                    }
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = videoUri != null &&
+                durationMs >= 1000L &&
+                !isExporting
         ) {
-            Text("Export Video (Coming Soon)")
+            Text(
+                if (isExporting) "EXPORTING..."
+                else "EXPORT VIDEO"
+            )
         }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = exportStatus,
+            color = if (exportStatus.startsWith("Export failed"))
+                Color(0xFFFF5555)
+            else Color.LightGray
+        )
+
+        Spacer(Modifier.height(32.dp))
+
+        Text(
+            text = "CLIPFORGE 1.0.0",
+            color = Color.Gray
+        )
     }
 }
