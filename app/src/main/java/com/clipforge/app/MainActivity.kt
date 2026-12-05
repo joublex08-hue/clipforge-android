@@ -1,238 +1,31 @@
-
 package com.clipforge.app
 
-import android.net.Uri
 import android.os.Bundle
-import android.widget.VideoView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-
-private val DarkBg = Color(0xFF101014)
-private val CardBg = Color(0xFF20202A)
-private val Purple = Color(0xFF9B83FF)
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
-            ClipForgeApp()
-        }
-    }
-}
+            val colors = darkColorScheme(
+                primary = Color(0xFFFF3030),
+                background = Color(0xFF080808),
+                surface = Color(0xFF151515),
+                secondary = Color(0xFFFF5555)
+            )
 
-@Composable
-fun ClipForgeApp() {
-    var currentScreen by remember { mutableStateOf("home") }
-    var videoUri by remember { mutableStateOf<Uri?>(null) }
-
-    val videoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) videoUri = uri
-    }
-
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Purple,
-            background = DarkBg,
-            surface = CardBg
-        )
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-            color = DarkBg
-        ) {
-            when (currentScreen) {
-                "home" -> HomeScreen(
-                    onManual = { currentScreen = "editor" },
-                    onAI = { currentScreen = "ai" }
-                )
-
-                "editor" -> EditorScreen(
-                    videoUri = videoUri,
-                    onPickVideo = {
-                        videoPicker.launch("video/*")
-                    },
-                    onBack = {
-                        currentScreen = "home"
-                    }
-                )
-
-                "ai" -> AiScreen(
-                    onBack = {
-                        currentScreen = "home"
-                    }
-                )
+            MaterialTheme(colorScheme = colors) {
+                Surface {
+                    EditorScreen()
+                }
             }
         }
-    }
-}
-
-@Composable
-fun HomeScreen(
-    onManual: () -> Unit,
-    onAI: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(18.dp)
-    ) {
-        Text(
-            "CLIPFORGE",
-            color = Purple,
-            fontSize = 28.sp
-        )
-
-        Text(
-            "YOUR VIDEO CREATION STUDIO",
-            color = Color.LightGray,
-            fontSize = 11.sp
-        )
-
-        Spacer(modifier = Modifier.height(30.dp))
-
-        Text(
-            "Create something awesome",
-            color = Color.White,
-            fontSize = 22.sp
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        FeatureCard(
-            title = "Manual Editor",
-            description = "Potong, gabungkan, dan edit video.",
-            icon = "✂",
-            onClick = onManual
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        FeatureCard(
-            title = "AI Auto Clipper",
-            description = "Temukan momen terbaik secara otomatis.",
-            icon = "✦",
-            onClick = onAI
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Text(
-            "RECENT PROJECTS",
-            color = Purple,
-            fontSize = 15.sp
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(130.dp)
-                .background(CardBg, RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "Belum ada proyek video",
-                color = Color.LightGray
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            "ClipForge v1.0",
-            color = Color.Gray,
-            fontSize = 11.sp,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-    }
-}
-
-@Composable
-fun FeatureCard(
-    title: String,
-    description: String,
-    icon: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(CardBg, RoundedCornerShape(18.dp))
-            .clickable { onClick() }
-            .padding(20.dp)
-    ) {
-        Text(icon, color = Purple, fontSize = 28.sp)
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(title, color = Color.White, fontSize = 19.sp)
-
-        Spacer(modifier = Modifier.height(5.dp))
-
-        Text(
-            description,
-            color = Color.LightGray,
-            fontSize = 13.sp
-        )
-    }
-}
-
-
-
-@Composable
-fun AiScreen(onBack: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp)
-    ) {
-        Text(
-            "← Kembali",
-            color = Purple,
-            modifier = Modifier.clickable { onBack() }
-        )
-
-        Spacer(modifier = Modifier.height(30.dp))
-
-        Text(
-            "AI AUTO CLIPPER",
-            color = Purple,
-            fontSize = 25.sp
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            "Fitur AI sedang dalam pengembangan.",
-            color = Color.White,
-            fontSize = 16.sp
-        )
-
-        Text(
-            "Nantinya kamu bisa mencari momen menarik dari video panjang menggunakan AI.",
-            color = Color.LightGray
-        )
     }
 }
